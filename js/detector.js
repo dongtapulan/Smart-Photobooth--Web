@@ -4,7 +4,6 @@ class FaceDetector {
   }
 
   async init() {
-    // Access global MediaPipe Vision module loaded from CDN
     const { FilesetResolver, FaceLandmarker } = window.Vision || window;
 
     if (!FilesetResolver || !FaceLandmarker) {
@@ -28,6 +27,7 @@ class FaceDetector {
 
   detectFrame(videoElement, timestamp) {
     if (!this.landmarker) return null;
+
     const result = this.landmarker.detectForVideo(videoElement, timestamp);
 
     let isSmiling = false;

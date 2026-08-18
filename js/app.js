@@ -5,7 +5,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const frameOverlay = document.getElementById("frame-overlay");
   const frameSelect = document.getElementById("frame-select");
   const filterSelect = document.getElementById("filter-select");
-  const captureBtn = document.getElementById("capture-btn");
   const countdownOverlay = document.getElementById("countdown-overlay");
   const flashEffect = document.getElementById("flash-effect");
   const emotionLabel = document.getElementById("emotion-label");
@@ -17,44 +16,30 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let isCapturing = false;
   let autoTriggerCooldown = false;
+  let countdownTimer = null;
 
-  // Web Audio API Context
+  // Web Audio Context
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-  function playCountdownBeep() {
+  function playSound(freq, duration, type = "sine") {
     if (audioCtx.state === "suspended") audioCtx.resume();
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(880, audioCtx.currentTime); // A5 note
-    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     osc.start();
-    osc.stop(audioCtx.currentTime + 0.15);
-  }
-
-  function playShutterSound() {
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(120, audioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.08);
-    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.08);
+    osc.stop(audioCtx.currentTime + duration);
   }
 
   try {
     await camera.startStream();
     statusText.innerText = "Loading AI Face Detector...";
     await detector.init();
-    statusText.innerText = "Ready! Smile wide or click 'Take Photo' to capture.";
+    statusText.innerText = "Ready! Smile wide to trigger automatic photo capture.";
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
@@ -73,6 +58,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         emotionLabel.innerText = detection.emotion;
         smileLabel.innerText = `${Math.round(detection.smileScore * 100)}%`;
 
+        // Trigger capture purely on smile detection
         if (detection.isSmiling && !isCapturing && !autoTriggerCooldown) {
           triggerCountdown();
         }
@@ -96,10 +82,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  captureBtn.addEventListener("click", () => {
-    if (!isCapturing) triggerCountdown();
-  });
-
   function triggerCountdown() {
     isCapturing = true;
     autoTriggerCooldown = true;
@@ -107,15 +89,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     countdownOverlay.classList.remove("hidden");
     countdownOverlay.innerText = count;
-    playCountdownBeep();
+    playSound(880, 0.15); // Countdown beep
 
-    const timer = setInterval(() => {
+    countdownTimer = setInterval(() => {
       count--;
       if (count > 0) {
         countdownOverlay.innerText = count;
-        playCountdownBeep();
+        playSound(880, 0.15);
       } else {
-        clearInterval(timer);
+        clearInterval(countdownTimer);
+        countdownTimer = null;
         countdownOverlay.classList.add("hidden");
         takePhoto();
       }
@@ -123,7 +106,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function takePhoto() {
-    playShutterSound();
+    playSound(120, 0.08, "triangle"); // Shutter sound
 
     flashEffect.classList.remove("hidden");
     flashEffect.classList.add("flash-active");
@@ -149,13 +132,42 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const imgData = snapCanvas.toDataURL("image/png");
+
+    // Auto-download captured photo
+    const fileName = `photobooth_${Date.now()}.png`;
+    downloadImage(imgData, fileName);
+
+    // Append to Gallery
+    const card = document.createElement("div");
+    card.style.display = "flex";
+    card.style.flexDirection = "column";
+    card.style.gap = "5px";
+
     const img = document.createElement("img");
     img.src = imgData;
-    gallery.prepend(img);
+
+    const downloadLink = document.createElement("a");
+    downloadLink.href = imgData;
+    downloadLink.download = fileName;
+    downloadLink.innerText = "⬇ Save Photo";
+    downloadLink.style.cssText = "color: #007acc; text-decoration: none; font-size: 0.8rem; text-align: center;";
+
+    card.appendChild(img);
+    card.appendChild(downloadLink);
+    gallery.prepend(card);
 
     isCapturing = false;
     setTimeout(() => {
       autoTriggerCooldown = false;
     }, 4000);
+  }
+
+  function downloadImage(dataUrl, filename) {
+    const link = document.createElement("a");
+    link.href = dataUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   }
 });
