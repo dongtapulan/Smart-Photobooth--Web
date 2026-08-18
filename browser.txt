@@ -1,0 +1,29 @@
+photo-booth-js/
+
+├── index.html              # Main UI markup (webcam view, countdown, buttons)
+
+├── assets/
+
+├── ├── frames/            # Overlay frames (transparent PNGs)
+
+│   │   ├── festive.png
+
+│   │   └── minimalist.png
+
+│   └── audio/             # Sound effects (shutter sound, countdown beep)
+
+│       ├── shutter.mp3
+
+│       └── countdown.mp3
+
+├── css/
+
+│   └── style.css          # Styling (or Tailwind setup)
+
+└── js/
+
+    ├── app.js             # Entry point (UI controls, photo capture logic)
+
+    ├── camera.js          # Webcam stream handler
+
+    └── detector.js        # MediaPipe / face-api.js logic & smile calculations
